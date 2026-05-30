@@ -1,0 +1,16 @@
+{
+  "name": "Sage — AI Nutrition Coach",
+  "short_name": "Sage",
+  "description": "Your AI-powered nutrition coach. Log food naturally, track macros, build healthy habits.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0f0a",
+  "theme_color": "#52B788",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "categories": ["health", "fitness", "food"],
+  "screenshots": []
+}
