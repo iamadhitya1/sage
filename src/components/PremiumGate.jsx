@@ -10,7 +10,7 @@ export default function PremiumGate({ onUpgrade }) {
       </p>
       <button onClick={onUpgrade}
         className="w-full bg-[#F0B429] hover:bg-[#d4a020] text-black font-semibold py-3 rounded-xl text-sm transition-all active:scale-95">
-        Upgrade to Pro — $3.99/mo
+        Upgrade to Pro — ₹399/mo
       </button>
     </div>
   )

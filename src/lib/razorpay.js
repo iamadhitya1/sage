@@ -7,7 +7,7 @@ export const PLANS = {
     price: 399,
     currency: 'INR',
     description: 'Billed monthly',
-    displayPrice: '$3.99',
+    displayPrice: '₹399',
     displayPeriod: '/mo',
   },
   yearly: {
@@ -16,7 +16,7 @@ export const PLANS = {
     price: 2999,
     currency: 'INR',
     description: 'Billed yearly — save 37%',
-    displayPrice: '$29.99',
+    displayPrice: '₹2,999',
     displayPeriod: '/year',
     badge: 'Best value',
   },

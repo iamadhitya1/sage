@@ -227,7 +227,7 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
           <div className="flex items-center gap-2 mb-2">
             <span className="text-lg">👑</span>
             <p className="text-[#F0B429] font-semibold text-sm">Sage Pro</p>
-            <span className="text-[9px] bg-[#F0B429]/20 text-[#F0B429] rounded-full px-2 py-0.5 font-medium">From $3.99/mo</span>
+            <span className="text-[9px] bg-[#F0B429]/20 text-[#F0B429] rounded-full px-2 py-0.5 font-medium">From ₹399/mo</span>
           </div>
           <div className="space-y-1.5 mb-3">
             {['📊 Full history & insights charts', '🗓 AI meal planning', '⚖️ Weight trend tracking', '📤 CSV export', '🧠 Advanced AI coaching'].map(f => (
