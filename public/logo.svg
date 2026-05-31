@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 48" fill="none">
+  <!-- Icon mark -->
+  <rect width="48" height="48" rx="12" fill="#0a1a0a"/>
+
+  <!-- Stem -->
+  <path d="M24 42 C23.5 35 23.5 25 24 11"
+        stroke="#52B788" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+
+  <!-- Bottom-left leaf -->
+  <path d="M23.5 35 C19.5 32 12 32.5 10.5 26
+           C16 25.5 22 28.5 23.5 35Z"
+        fill="#52B788"/>
+
+  <!-- Mid-right leaf -->
+  <path d="M24.5 26.5 C28.5 23.5 35.5 24 37 18
+           C31.5 17.5 25.5 20.5 24.5 26.5Z"
+        fill="#52B788"/>
+
+  <!-- Top-left leaf -->
+  <path d="M23.5 18.5 C20.5 16.5 14.5 16.5 14 12
+           C18 12 22.5 14.5 23.5 18.5Z"
+        fill="#6fcfa0"/>
+
+  <!-- Wordmark -->
+  <!-- "sage" in clean white -->
+  <text x="62" y="32"
+        font-family="Inter, system-ui, sans-serif"
+        font-size="22"
+        font-weight="600"
+        letter-spacing="-0.5"
+        fill="#ffffff">sage</text>
+</svg>

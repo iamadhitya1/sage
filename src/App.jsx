@@ -6,12 +6,81 @@ import Plan from './screens/Plan.jsx'
 import Profile from './screens/Profile.jsx'
 import Onboarding from './screens/Onboarding.jsx'
 import Auth from './screens/Auth.jsx'
+import PrivacyPolicy from './screens/PrivacyPolicy.jsx'
+import Terms from './screens/Terms.jsx'
 import { ToastProvider } from './components/Toast.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { useAuth } from './hooks/useAuth.js'
+import { usePro } from './hooks/usePro.js'
 import { calcStreak } from './hooks/useStreak.js'
 import { isConfigured } from './lib/supabase.js'
 import * as db from './lib/dataService.js'
+
+function TermsGate({ onAgree }) {
+  const [agreed, setAgreed] = useState(false)
+  const [legalView, setLegalView] = useState(null)
+
+  if (legalView === 'privacy') return <PrivacyPolicy onBack={() => setLegalView(null)} />
+  if (legalView === 'terms') return <Terms onBack={() => setLegalView(null)} />
+
+  return (
+    <div className="min-h-screen bg-[#0a0f0a] flex flex-col items-center justify-center px-7">
+      <div className="w-full max-w-xs">
+        <div className="flex items-center gap-2.5 justify-center mb-10">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#52B788] to-[#2d6a4f] flex items-center justify-center shadow-lg shadow-[#52B788]/20">
+            <span className="text-black font-bold text-sm">S</span>
+          </div>
+          <span className="text-[#52B788] font-semibold tracking-widest text-sm uppercase">Sage</span>
+        </div>
+
+        <div className="text-center mb-8">
+          <h1 className="text-2xl font-bold text-white mb-2">We've updated our terms</h1>
+          <p className="text-[#4a6a4a] text-sm leading-relaxed">
+            Please review and agree to continue using Sage.
+          </p>
+        </div>
+
+        <div className="bg-[#111a11] border border-[#1e3a1e] rounded-2xl p-4 mb-4 space-y-3">
+          <button onClick={() => setLegalView('terms')}
+            className="w-full flex items-center justify-between py-2.5 px-1 rounded-xl hover:bg-[#1a2e1a]/40 transition-colors">
+            <div className="flex items-center gap-3">
+              <span>📄</span>
+              <span className="text-white text-sm font-medium">Terms of Service</span>
+            </div>
+            <span className="text-[#3a5a3a] text-xs">Read →</span>
+          </button>
+          <div className="h-px bg-[#1a2e1a]" />
+          <button onClick={() => setLegalView('privacy')}
+            className="w-full flex items-center justify-between py-2.5 px-1 rounded-xl hover:bg-[#1a2e1a]/40 transition-colors">
+            <div className="flex items-center gap-3">
+              <span>🔒</span>
+              <span className="text-white text-sm font-medium">Privacy Policy</span>
+            </div>
+            <span className="text-[#3a5a3a] text-xs">Read →</span>
+          </button>
+        </div>
+
+        <button onClick={() => setAgreed(!agreed)}
+          className="w-full flex items-center gap-3 p-4 rounded-2xl border bg-[#111a11] border-[#1e3a1e] mb-4 text-left">
+          <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-all duration-200 ${agreed ? 'bg-[#52B788] border-[#52B788]' : 'border-[#2a4a2a]'}`}>
+            {agreed && <span className="text-black text-[10px] font-bold">✓</span>}
+          </div>
+          <p className="text-[#6a9a6a] text-sm leading-snug">
+            I agree to the{' '}
+            <span onClick={e => { e.stopPropagation(); setLegalView('terms') }} className="text-[#52B788] underline">Terms</span>
+            {' '}and{' '}
+            <span onClick={e => { e.stopPropagation(); setLegalView('privacy') }} className="text-[#52B788] underline">Privacy Policy</span>
+          </p>
+        </button>
+
+        <button onClick={onAgree} disabled={!agreed}
+          className="w-full bg-[#52B788] hover:bg-[#3da070] disabled:opacity-40 text-black font-semibold py-4 rounded-2xl transition-all duration-200 active:scale-95">
+          Continue to Sage
+        </button>
+      </div>
+    </div>
+  )
+}
 
 const NAV = [
   { id: 'dashboard', label: 'Today', icon: '◉' },
@@ -32,8 +101,10 @@ const DEFAULT_USER = {
 export default function App() {
   // ── Auth ──────────────────────────────────────────────────────────────────
   const { user: authUser, loading: authLoading, signOut } = useAuth()
+  const { isPro, activatePro } = usePro(authUser?.id)
 
   // ── Local state (used when Supabase not configured OR as cache) ───────────
+  const [hasAgreedTerms, setHasAgreedTerms] = useLocalStorage('sage_terms_agreed', false)
   const [hasOnboarded, setHasOnboarded] = useLocalStorage('sage_onboarded', false)
   const [localUser, setLocalUser] = useLocalStorage('sage_user', DEFAULT_USER)
   const [localHistory, setLocalHistory] = useLocalStorage('sage_history', {
@@ -160,6 +231,7 @@ export default function App() {
 
   const finishOnboarding = async (userData) => {
     const full = { ...DEFAULT_USER, ...userData }
+    setHasAgreedTerms(true)
     if (useCloud) {
       await db.upsertProfile(authUser.id, full)
       setCloudUser(full)
@@ -193,9 +265,14 @@ export default function App() {
     return <Auth onAuth={() => {}} />
   }
 
-  // ── Onboarding ────────────────────────────────────────────────────────────
+  // ── Onboarding (includes terms agreement as first step) ───────────────────
   if (!onboarded && !(syncing && useCloud)) {
     return <Onboarding onFinish={finishOnboarding} />
+  }
+
+  // ── Terms gate for existing users ─────────────────────────────────────────
+  if (!hasAgreedTerms) {
+    return <TermsGate onAgree={() => setHasAgreedTerms(true)} />
   }
 
   // ── Sync spinner ──────────────────────────────────────────────────────────
@@ -222,13 +299,13 @@ export default function App() {
       />
     ),
     log: <AILog onAddMeal={addMeal} onNav={setActiveTab} user={user} />,
-    insights: <Insights history={history} totals={totals} goals={goals} streak={streak} weights={weights} isPremium={user?.isPremium} />,
-    plan: <Plan goals={goals} user={user} isPremium={user?.isPremium} />,
+    insights: <Insights history={history} totals={totals} goals={goals} streak={streak} weights={weights} isPremium={isPro} />,
+    plan: <Plan goals={goals} user={user} isPremium={isPro} onAddMeal={addMeal} onNav={setActiveTab} />,
     profile: (
       <Profile user={user} setUser={setUser} weights={weights}
         logWeight={handleLogWeight} streak={streak} history={history}
         goals={goals} authUser={authUser} onSignOut={handleSignOut}
-        isCloud={useCloud}
+        isCloud={useCloud} isPro={isPro} activatePro={activatePro}
       />
     ),
   }

@@ -1,12 +1,10 @@
-// Razorpay config — fill these in from your Razorpay dashboard
 const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || ''
 
-// Pricing
 export const PLANS = {
   monthly: {
     id: 'monthly',
     label: 'Pro Monthly',
-    price: 399,        // ₹399/mo (~$4.99)
+    price: 399,
     currency: 'INR',
     description: 'Billed monthly',
     displayPrice: '$3.99',
@@ -15,7 +13,7 @@ export const PLANS = {
   yearly: {
     id: 'yearly',
     label: 'Pro Yearly',
-    price: 2999,       // ₹2999/year (~$36) — saves 37%
+    price: 2999,
     currency: 'INR',
     description: 'Billed yearly — save 37%',
     displayPrice: '$29.99',
@@ -40,34 +38,50 @@ export async function openRazorpayCheckout({ plan, user, onSuccess, onFailure })
   if (!loaded) { onFailure?.('Could not load payment gateway. Please try again.'); return }
 
   if (!RAZORPAY_KEY_ID) {
-    // Dev mode — simulate payment
     console.warn('Razorpay key not set — simulating payment')
-    setTimeout(() => onSuccess?.({ paymentId: 'dev_' + Date.now() }), 1500)
+    setTimeout(() => onSuccess?.({ subscriptionId: 'dev_sub_' + Date.now() }), 1500)
     return
   }
 
-  const selectedPlan = PLANS[plan]
+  // Create subscription server-side
+  let subscriptionId
+  try {
+    const res = await fetch(`/api/create-subscription?plan=${plan}`)
+    const data = await res.json()
+    if (!res.ok || !data.subscriptionId) throw new Error(data.error || 'Failed')
+    subscriptionId = data.subscriptionId
+  } catch (e) {
+    onFailure?.(e.message || 'Could not create subscription')
+    return
+  }
+
   const options = {
     key: RAZORPAY_KEY_ID,
-    amount: selectedPlan.price * 100, // paise
-    currency: selectedPlan.currency,
+    subscription_id: subscriptionId,
     name: 'Sage',
-    description: selectedPlan.label,
-    image: '/icon-192.png',
-    prefill: {
-      name: user?.name || '',
-      email: user?.email || '',
-    },
+    description: PLANS[plan].label,
+    image: '/logo.svg',
+    prefill: { name: user?.name || '', email: user?.email || '' },
     theme: { color: '#52B788' },
-    handler: (response) => {
-      onSuccess?.({
-        paymentId: response.razorpay_payment_id,
-        plan,
-      })
+    handler: async (response) => {
+      try {
+        const verifyRes = await fetch('/api/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_subscription_id: response.razorpay_subscription_id,
+            razorpay_signature: response.razorpay_signature,
+          }),
+        })
+        const verifyData = await verifyRes.json()
+        if (!verifyData.valid) { onFailure?.('Payment verification failed'); return }
+        onSuccess?.({ subscriptionId: verifyData.subscriptionId, plan })
+      } catch {
+        onFailure?.('Payment verification failed')
+      }
     },
-    modal: {
-      ondismiss: () => onFailure?.('Payment cancelled'),
-    },
+    modal: { ondismiss: () => onFailure?.('Payment cancelled') },
   }
 
   const rzp = new window.Razorpay(options)

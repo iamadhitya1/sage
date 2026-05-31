@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { useToast } from '../components/Toast.jsx'
 import { openRazorpayCheckout, PLANS } from '../lib/razorpay.js'
+import { usePro } from '../hooks/usePro.js'
 import { exportMealsCSV } from '../lib/exportCSV.js'
 import { supabase } from '../lib/supabase.js'
+import PrivacyPolicy from './PrivacyPolicy.jsx'
+import Terms from './Terms.jsx'
 
 const TODAY = new Date().toISOString().split('T')[0]
 const GOAL_ICONS = { lose: '🔥', maintain: '⚖️', gain: '💪', performance: '⚡' }
 const GOAL_LABELS = { lose: 'Losing weight', maintain: 'Staying healthy', gain: 'Building muscle', performance: 'Performance' }
 
-export default function Profile({ user, setUser, weights, logWeight, streak, history, goals, authUser, onSignOut, isCloud }) {
+export default function Profile({ user, setUser, weights, logWeight, streak, history, goals, authUser, onSignOut, isCloud, isPro, activatePro }) {
   const toast = useToast()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -17,6 +20,7 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
   const [showPremiumModal, setShowPremiumModal] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState('yearly')
   const [paymentLoading, setPaymentLoading] = useState(false)
+  const [legalView, setLegalView] = useState(null) // 'privacy' | 'terms' | null
 
   const totalDaysLogged = Object.values(history).filter(d => d.length > 0).length
   const totalMeals = Object.values(history).flat().length
@@ -77,8 +81,8 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
     await openRazorpayCheckout({
       plan: selectedPlan,
       user: { name: user.name, email: authUser?.email },
-      onSuccess: async ({ paymentId }) => {
-        await setUser(prev => ({ ...prev, isPremium: true, premiumPlan: selectedPlan, premiumPaymentId: paymentId }))
+      onSuccess: ({ subscriptionId }) => {
+        activatePro(subscriptionId)
         setShowPremiumModal(false)
         setPaymentLoading(false)
         toast({ message: '👑 Welcome to Sage Pro!', type: 'success', duration: 4000 })
@@ -89,6 +93,9 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
       }
     })
   }
+
+  if (legalView === 'privacy') return <PrivacyPolicy onBack={() => setLegalView(null)} />
+  if (legalView === 'terms') return <Terms onBack={() => setLegalView(null)} />
 
   return (
     <div className="px-4 pt-12 pb-6 fade-in">
@@ -108,7 +115,7 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
       <div className="flex items-center gap-4 mb-5">
         <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#52B788] to-[#2d6a4f] flex items-center justify-center shadow-lg shadow-[#52B788]/20 relative">
           <span className="text-black font-bold text-2xl">{user.name?.[0]?.toUpperCase() || '?'}</span>
-          {user.isPremium && (
+          {isPro && (
             <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#F0B429] flex items-center justify-center">
               <span className="text-[9px]">👑</span>
             </div>
@@ -124,7 +131,7 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
             <span>{GOAL_ICONS[user.goal] || '🌿'}</span>
             <p className="text-[#3a5a3a] text-xs">{GOAL_LABELS[user.goal] || 'Healthy living'}</p>
           </div>
-          {user.isPremium && <p className="text-[#F0B429] text-[10px] mt-0.5 font-medium">Sage Pro ✓</p>}
+          {isPro && <p className="text-[#F0B429] text-[10px] mt-0.5 font-medium">Sage Pro ✓</p>}
         </div>
       </div>
 
@@ -215,7 +222,7 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
       </div>
 
       {/* Premium */}
-      {!user.isPremium ? (
+      {!isPro ? (
         <div className="bg-gradient-to-br from-[#1a1400] to-[#0f0f00] border border-[#F0B429]/20 rounded-2xl p-4 mb-3">
           <div className="flex items-center gap-2 mb-2">
             <span className="text-lg">👑</span>
@@ -297,12 +304,20 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
         </div>
       </div>
 
-      {/* Built by */}
-      <div className="text-center mt-4 space-y-1">
-        <p className="text-[#1e3a1e] text-xs">Sage v2.0</p>
-        <p className="text-[#1a2e1a] text-[10px]">
-          Built by <span className="text-[#2a4a2a]">Rewrite Labs</span>
-        </p>
+      {/* Footer */}
+      <div className="text-center mt-4 space-y-2">
+        <p className="text-[#1e3a1e] text-xs">Sage v2.0 · Rewrite Labs</p>
+        <div className="flex justify-center gap-4">
+          <button onClick={() => setLegalView('terms')}
+            className="text-[#2a4a2a] text-[10px] hover:text-[#52B788] transition-colors">
+            Terms of Service
+          </button>
+          <span className="text-[#1a2e1a] text-[10px]">·</span>
+          <button onClick={() => setLegalView('privacy')}
+            className="text-[#2a4a2a] text-[10px] hover:text-[#52B788] transition-colors">
+            Privacy Policy
+          </button>
+        </div>
       </div>
 
       {/* Premium Modal */}
