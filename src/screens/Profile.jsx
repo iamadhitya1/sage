@@ -17,6 +17,7 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
   const [saving, setSaving] = useState(false)
   const [weightInput, setWeightInput] = useState('')
   const [form, setForm] = useState({ ...user })
+  const weightUnit = user.weightUnit || 'kg'
   const [showPremiumModal, setShowPremiumModal] = useState(false)
   const [selectedPlan, setSelectedPlan] = useState('yearly')
   const [paymentLoading, setPaymentLoading] = useState(false)
@@ -196,13 +197,23 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
 
       {/* Weight */}
       <div className="bg-[#111a11] border border-[#1e3a1e] rounded-2xl p-4 mb-3">
-        <p className="text-[10px] text-[#3a5a3a] uppercase tracking-widest mb-3">Weight</p>
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-[10px] text-[#3a5a3a] uppercase tracking-widest">Weight</p>
+          <div className="flex items-center gap-1 bg-[#0a1210] border border-[#1e3a1e] rounded-lg p-0.5">
+            {['kg', 'lbs'].map(u => (
+              <button key={u} onClick={() => setUser(prev => ({ ...prev, weightUnit: u }))}
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-all ${weightUnit === u ? 'bg-[#52B788] text-black' : 'text-[#3a5a3a]'}`}>
+                {u}
+              </button>
+            ))}
+          </div>
+        </div>
         {currentWeight ? (
           <div className="mb-3">
-            <p className="text-2xl font-bold text-white">{currentWeight} <span className="text-sm text-[#3a5a3a]">lbs</span></p>
+            <p className="text-2xl font-bold text-white">{currentWeight} <span className="text-sm text-[#3a5a3a]">{weightUnit}</span></p>
             {weightDiff && parseFloat(weightDiff) !== 0 && (
               <p className={`text-xs mt-0.5 ${parseFloat(weightDiff) > 0 ? 'text-[#52B788]' : 'text-[#f06060]'}`}>
-                {parseFloat(weightDiff) > 0 ? `−${weightDiff} lbs lost` : `+${Math.abs(weightDiff)} lbs gained`}
+                {parseFloat(weightDiff) > 0 ? `−${weightDiff} ${weightUnit} lost` : `+${Math.abs(weightDiff)} ${weightUnit} gained`}
               </p>
             )}
           </div>
@@ -212,7 +223,7 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
         <div className="flex gap-2">
           <input type="number" value={weightInput} onChange={e => setWeightInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleLogWeight()}
-            placeholder="Log today's weight (lbs)"
+            placeholder={`Log today's weight (${weightUnit})`}
             className="flex-1 bg-[#0a1210] border border-[#1e3a1e] focus:border-[#52B788]/40 rounded-xl px-3 py-2 text-white text-sm placeholder-[#2a4a2a] focus:outline-none" />
           <button onClick={handleLogWeight} disabled={!weightInput}
             className="px-4 py-2 bg-[#52B788]/20 border border-[#52B788]/30 text-[#52B788] rounded-xl text-sm font-medium disabled:opacity-30 hover:bg-[#52B788]/30 transition-colors">

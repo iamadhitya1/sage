@@ -6,7 +6,7 @@ export function usePro(userId) {
   const [isPro, setIsPro] = useState(false)
   const [loading, setLoading] = useState(true)
 
-  const storageKey = userId ? `${STORAGE_KEY}_${userId}` : STORAGE_KEY
+  const storageKey = STORAGE_KEY
 
   useEffect(() => {
     const subscriptionId = localStorage.getItem(storageKey)

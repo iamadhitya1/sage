@@ -14,7 +14,6 @@ const FOOD_DB = {
   'smoothie': { cal: 280, protein: 12, carbs: 45, fat: 6, name: 'Protein smoothie' },
   'yogurt': { cal: 210, protein: 18, carbs: 24, fat: 6, name: 'Greek yogurt with berries' },
   'almonds': { cal: 160, protein: 6, carbs: 6, fat: 14, name: 'Handful of almonds' },
-  'almond': { cal: 160, protein: 6, carbs: 6, fat: 14, name: 'Almonds' },
   'pasta': { cal: 520, protein: 18, carbs: 82, fat: 12, name: 'Pasta with marinara' },
   'salmon': { cal: 410, protein: 46, carbs: 0, fat: 22, name: 'Grilled salmon' },
   'steak': { cal: 500, protein: 52, carbs: 0, fat: 30, name: 'Steak (6oz)' },
@@ -29,16 +28,27 @@ const FOOD_DB = {
   'sandwich': { cal: 440, protein: 26, carbs: 48, fat: 16, name: 'Turkey sandwich' },
   'sushi': { cal: 350, protein: 20, carbs: 52, fat: 8, name: 'Sushi (6 pieces)' },
   'taco': { cal: 480, protein: 28, carbs: 44, fat: 18, name: 'Tacos (2)' },
-  'stir fry': { cal: 420, protein: 32, carbs: 38, fat: 12, name: 'Chicken stir fry' },
+  'dosa': { cal: 340, protein: 8, carbs: 58, fat: 9, name: 'Masala dosa' },
+  'dal': { cal: 280, protein: 16, carbs: 42, fat: 5, name: 'Dal with rice' },
+  'chapati': { cal: 120, protein: 4, carbs: 22, fat: 2, name: 'Chapati (1)' },
+  'roti': { cal: 120, protein: 4, carbs: 22, fat: 2, name: 'Roti (1)' },
+  'idli': { cal: 80, protein: 3, carbs: 16, fat: 0, name: 'Idli (1)' },
+  'paneer': { cal: 360, protein: 24, carbs: 8, fat: 26, name: 'Paneer curry' },
+  'biryani': { cal: 620, protein: 32, carbs: 78, fat: 18, name: 'Chicken biryani' },
   'granola': { cal: 290, protein: 8, carbs: 44, fat: 10, name: 'Granola with milk' },
   'cereal': { cal: 200, protein: 6, carbs: 40, fat: 3, name: 'Cereal with milk' },
-  'waffle': { cal: 310, protein: 8, carbs: 52, fat: 9, name: 'Waffles (2)' },
-  'pancake': { cal: 350, protein: 9, carbs: 58, fat: 10, name: 'Pancakes (2)' },
 }
 
-const QUICK_OPTIONS = ['Coffee ☕', 'Greek yogurt 🫙', 'Chicken + rice 🍗', 'Protein bar 💪', 'Salad 🥗', 'Eggs 🍳']
+const QUICK_OPTIONS = [
+  { label: 'Coffee ☕', query: 'coffee' },
+  { label: 'Greek yogurt 🫙', query: 'yogurt' },
+  { label: 'Chicken + rice 🍗', query: 'chicken and rice' },
+  { label: 'Protein bar 💪', query: 'protein bar' },
+  { label: 'Salad 🥗', query: 'salad' },
+  { label: 'Eggs 🍳', query: 'scrambled eggs' },
+]
 
-function detectFood(text) {
+function detectFoodFallback(text) {
   const lower = text.toLowerCase()
   for (const [key, data] of Object.entries(FOOD_DB)) {
     if (lower.includes(key)) return data
@@ -49,6 +59,22 @@ function detectFood(text) {
     carbs: Math.floor(Math.random() * 35) + 15,
     fat: Math.floor(Math.random() * 12) + 4,
     name: text.charAt(0).toUpperCase() + text.slice(1),
+  }
+}
+
+async function parseFood(text) {
+  try {
+    const res = await fetch('/api/parse-food', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+    if (!res.ok) throw new Error('API error')
+    const data = await res.json()
+    if (!data.cal) throw new Error('Invalid response')
+    return data
+  } catch {
+    return detectFoodFallback(text)
   }
 }
 
@@ -64,7 +90,9 @@ export default function AILog({ onAddMeal, onNav, user }) {
   const [loading, setLoading] = useState(false)
   const [showVoice, setShowVoice] = useState(false)
   const [voiceActive, setVoiceActive] = useState(false)
+  const [voiceError, setVoiceError] = useState(false)
   const [showBarcode, setShowBarcode] = useState(false)
+  const recognitionRef = useRef(null)
   const endRef = useRef(null)
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
@@ -74,40 +102,80 @@ export default function AILog({ onAddMeal, onNav, user }) {
     setMessages(prev => [...prev, { from: 'user', text: text.trim() }])
     setInput('')
     setLoading(true)
-    await new Promise(r => setTimeout(r, 800 + Math.random() * 400))
 
-    const food = detectFood(text)
+    const food = await parseFood(text.trim())
     const meal = { ...food, time: getMealTime() }
 
     setMessages(prev => [...prev, { from: 'sage', text: `Logged ✓`, meal }])
     onAddMeal(meal)
     setLoading(false)
 
-    await new Promise(r => setTimeout(r, 500))
+    await new Promise(r => setTimeout(r, 400))
     const followUps = [
       `That's ${meal.cal} kcal and ${meal.protein}g protein. Anything else to add?`,
       `Logged! You're building a solid day. Want to add anything else?`,
-      `Got it — ${meal.name} added. Keep it going, ${user?.name || 'you got this'}!`,
+      `Got it — ${meal.name} added. Keep it going${user?.name ? `, ${user.name}` : ''}!`,
     ]
     setMessages(prev => [...prev, { from: 'sage', text: followUps[Math.floor(Math.random() * followUps.length)] }])
   }
 
   const handleVoice = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SR) {
+      setShowVoice(true)
+      setVoiceActive(false)
+      setVoiceError(true)
+      setTimeout(() => { setShowVoice(false); setVoiceError(false) }, 2500)
+      return
+    }
+
+    if (recognitionRef.current) {
+      recognitionRef.current.stop()
+      return
+    }
+
+    const recognition = new SR()
+    recognition.lang = 'en-IN'
+    recognition.interimResults = false
+    recognition.maxAlternatives = 1
+    recognitionRef.current = recognition
+
     setShowVoice(true)
     setVoiceActive(true)
-    setTimeout(() => {
-      setVoiceActive(false)
+    setVoiceError(false)
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript
+      recognitionRef.current = null
       setShowVoice(false)
-      handleSend('Grilled chicken with brown rice and vegetables')
-    }, 3000)
+      setVoiceActive(false)
+      handleSend(transcript)
+    }
+
+    recognition.onerror = () => {
+      recognitionRef.current = null
+      setShowVoice(false)
+      setVoiceActive(false)
+    }
+
+    recognition.onend = () => {
+      recognitionRef.current = null
+      setShowVoice(false)
+      setVoiceActive(false)
+    }
+
+    try {
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setShowVoice(false)
+      setVoiceActive(false)
+    }
   }
 
   const handleBarcode = () => {
     setShowBarcode(true)
-    setTimeout(() => {
-      setShowBarcode(false)
-      handleSend('Protein bar')
-    }, 2500)
+    setTimeout(() => setShowBarcode(false), 2500)
   }
 
   return (
@@ -131,7 +199,7 @@ export default function AILog({ onAddMeal, onNav, user }) {
             <button onClick={handleBarcode} className="w-8 h-8 rounded-xl bg-[#111a11] border border-[#1e3a1e] flex items-center justify-center text-[#3a5a3a] hover:text-[#52B788] hover:border-[#52B788]/30 transition-colors">
               <span className="text-sm">▦</span>
             </button>
-            <button onClick={handleVoice} className="w-8 h-8 rounded-xl bg-[#111a11] border border-[#1e3a1e] flex items-center justify-center text-[#3a5a3a] hover:text-[#52B788] hover:border-[#52B788]/30 transition-colors">
+            <button onClick={handleVoice} className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-colors ${voiceActive ? 'bg-[#52B788]/20 border-[#52B788]/50 text-[#52B788]' : 'bg-[#111a11] border-[#1e3a1e] text-[#3a5a3a] hover:text-[#52B788] hover:border-[#52B788]/30'}`}>
               <span className="text-sm">🎙</span>
             </button>
           </div>
@@ -155,22 +223,32 @@ export default function AILog({ onAddMeal, onNav, user }) {
       {/* Voice overlay */}
       {showVoice && (
         <div className="absolute inset-0 z-50 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center gap-6 fade-in">
-          <div className={`w-24 h-24 rounded-full border-2 border-[#52B788] flex items-center justify-center ${voiceActive ? 'ring-pulse' : ''}`}>
-            <div className={`w-16 h-16 rounded-full bg-[#52B788]/20 flex items-center justify-center ${voiceActive ? 'animate-pulse' : ''}`}>
+          <div className={`w-24 h-24 rounded-full border-2 flex items-center justify-center ${voiceActive ? 'border-[#52B788]' : 'border-[#3a5a3a]'}`}>
+            <div className={`w-16 h-16 rounded-full flex items-center justify-center ${voiceActive ? 'bg-[#52B788]/20 animate-pulse' : 'bg-[#1a2e1a]'}`}>
               <span className="text-3xl">🎙</span>
             </div>
           </div>
           <div className="text-center">
-            <p className="text-white font-semibold">{voiceActive ? 'Listening…' : 'Processing…'}</p>
-            <p className="text-[#3a5a3a] text-sm mt-1">Just speak naturally</p>
+            {voiceError ? (
+              <>
+                <p className="text-white font-semibold">Voice not available</p>
+                <p className="text-[#3a5a3a] text-sm mt-1">Use your keyboard to log meals</p>
+              </>
+            ) : (
+              <>
+                <p className="text-white font-semibold">{voiceActive ? 'Listening…' : 'Processing…'}</p>
+                <p className="text-[#3a5a3a] text-sm mt-1">Just speak naturally</p>
+              </>
+            )}
           </div>
-          {/* Waveform */}
-          <div className="flex items-center gap-1 h-8">
-            {Array.from({ length: 20 }).map((_, i) => (
-              <div key={i} className="w-1 bg-[#52B788] rounded-full"
-                style={{ height: `${Math.random() * 28 + 4}px`, animation: `bounce ${0.3 + Math.random() * 0.4}s ease-in-out infinite alternate` }} />
-            ))}
-          </div>
+          {voiceActive && (
+            <div className="flex items-center gap-1 h-8">
+              {Array.from({ length: 20 }).map((_, i) => (
+                <div key={i} className="w-1 bg-[#52B788] rounded-full"
+                  style={{ height: `${Math.random() * 28 + 4}px`, animation: `bounce ${0.3 + Math.random() * 0.4}s ease-in-out infinite alternate` }} />
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -235,9 +313,9 @@ export default function AILog({ onAddMeal, onNav, user }) {
       <div className="px-4 pt-2">
         <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {QUICK_OPTIONS.map(opt => (
-            <button key={opt} onClick={() => handleSend(opt.split(' ')[0].toLowerCase())}
+            <button key={opt.label} onClick={() => handleSend(opt.query)}
               className="flex-shrink-0 px-3 py-1.5 rounded-full bg-[#111a11] border border-[#1e3a1e] text-[#4a7a4a] text-xs hover:border-[#52B788]/30 hover:text-[#52B788] transition-colors">
-              {opt}
+              {opt.label}
             </button>
           ))}
         </div>

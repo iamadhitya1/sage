@@ -95,7 +95,7 @@ const TODAY = new Date().toISOString().split('T')[0]
 const DEFAULT_USER = {
   name: '', goal: 'maintain',
   cal: 2100, protein: 160, carbs: 200, fat: 65, water: 8,
-  weight: null, isPremium: false,
+  weight: null, isPremium: false, weightUnit: 'kg',
 }
 
 export default function App() {
@@ -299,7 +299,7 @@ export default function App() {
       />
     ),
     log: <AILog onAddMeal={addMeal} onNav={setActiveTab} user={user} />,
-    insights: <Insights history={history} totals={totals} goals={goals} streak={streak} weights={weights} isPremium={isPro} />,
+    insights: <Insights history={history} totals={totals} goals={goals} streak={streak} weights={weights} isPremium={isPro} onNav={setActiveTab} user={user} />,
     plan: <Plan goals={goals} user={user} isPremium={isPro} onAddMeal={addMeal} onNav={setActiveTab} />,
     profile: (
       <Profile user={user} setUser={setUser} weights={weights}
