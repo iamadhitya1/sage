@@ -144,6 +144,12 @@ src/
     └── exportCSV.js        # Data export
 
 api/
+├── _auth.js                # Shared auth middleware (Supabase JWT verification)
+├── meals.js                # CRUD for meal logs
+├── profile.js              # User profile read/write
+├── water.js                # Water intake logging
+├── weight.js               # Weight entries
+├── clear-data.js           # Delete all user data
 ├── create-subscription.js  # Creates Razorpay subscription server-side
 ├── verify-payment.js       # Verifies HMAC payment signature
 └── verify-subscription.js  # Checks subscription active status
@@ -201,5 +207,5 @@ The build script copies `dist/`, `api/`, and `vercel.json` into a sibling deploy
 
 Sage is part of the **Rewrite Labs** product suite — a collection of AI-powered tools and apps.
 
-> © 2025 Rewrite Labs · M Adhitya. All rights reserved.  
+> © 2026 Rewrite Labs · M Adhitya. All rights reserved.  
 > Source code is proprietary and confidential.
