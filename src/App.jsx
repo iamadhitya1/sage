@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useAuth as useClerkAuth } from '@clerk/clerk-react'
 import Dashboard from './screens/Dashboard.jsx'
 import AILog from './screens/AILog.jsx'
 import Insights from './screens/Insights.jsx'
@@ -13,7 +14,6 @@ import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { useAuth } from './hooks/useAuth.js'
 import { usePro } from './hooks/usePro.js'
 import { calcStreak } from './hooks/useStreak.js'
-import { isConfigured } from './lib/supabase.js'
 import * as db from './lib/dataService.js'
 
 function TermsGate({ onAgree }) {
@@ -101,9 +101,10 @@ const DEFAULT_USER = {
 export default function App() {
   // ── Auth ──────────────────────────────────────────────────────────────────
   const { user: authUser, loading: authLoading, signOut } = useAuth()
-  const { isPro, activatePro } = usePro(authUser?.id)
+  const { getToken } = useClerkAuth()
+  const { isPro, activatePro } = usePro(authUser?.email)
 
-  // ── Local state (used when Supabase not configured OR as cache) ───────────
+  // ── Local state ───────────────────────────────────────────────────────────
   const [hasAgreedTerms, setHasAgreedTerms] = useLocalStorage('sage_terms_agreed', false)
   const [hasOnboarded, setHasOnboarded] = useLocalStorage('sage_onboarded', false)
   const [localUser, setLocalUser] = useLocalStorage('sage_user', DEFAULT_USER)
@@ -119,7 +120,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useLocalStorage('sage_tab', 'dashboard')
   const [viewDate, setViewDate] = useState(TODAY)
 
-  // ── Cloud state (when Supabase is configured and user is logged in) ────────
+  // ── Cloud state ───────────────────────────────────────────────────────────
   const [cloudUser, setCloudUser] = useState(null)
   const [cloudHistory, setCloudHistory] = useState({})
   const [cloudWater, setCloudWater] = useState({})
@@ -127,45 +128,48 @@ export default function App() {
   const [syncing, setSyncing] = useState(false)
   const [cloudOnboarded, setCloudOnboarded] = useState(false)
 
-  const useCloud = isConfigured && !!authUser
+  const useCloud = !!authUser
 
   // ── Sync from cloud when user logs in ─────────────────────────────────────
   useEffect(() => {
     if (!useCloud) return
     setSyncing(true)
-    Promise.all([
-      db.getProfile(authUser.id),
-      db.getWeights(authUser.id),
-      db.getWater(authUser.id, TODAY),
-      loadRecentMeals(authUser.id),
-    ]).then(([profile, weights, todayWater, history]) => {
-      if (profile) {
-        setCloudUser(profile)
-        setCloudOnboarded(true)
+    getToken().then(async token => {
+      try {
+        const [profile, weights, todayWater, history] = await Promise.all([
+          db.getProfile(token),
+          db.getWeights(token),
+          db.getWater(token, TODAY),
+          loadRecentMeals(token),
+        ])
+        if (profile) {
+          setCloudUser(profile)
+          setCloudOnboarded(true)
+        }
+        setCloudWeights(weights)
+        setCloudWater({ [TODAY]: todayWater })
+        setCloudHistory(history)
+      } catch {
+        // Sync failed — fall back gracefully
       }
-      setCloudWeights(weights)
-      setCloudWater({ [TODAY]: todayWater })
-      setCloudHistory(history)
-      setSyncing(false)
-    }).catch(() => {
-      // Sync failed — fall back gracefully, don't leave user stuck
       setSyncing(false)
     })
-  }, [authUser])
+  }, [authUser?.id])
 
-  async function loadRecentMeals(userId) {
+  async function loadRecentMeals(token) {
     const start = new Date(); start.setDate(start.getDate() - 30)
     const startStr = start.toISOString().split('T')[0]
-    const meals = await db.getMealsRange(userId, startStr, TODAY)
+    const meals = await db.getMealsRange(token, startStr, TODAY)
     const grouped = {}
     for (const meal of meals) {
-      if (!grouped[meal.date]) grouped[meal.date] = []
-      grouped[meal.date].push(meal)
+      const d = String(meal.date).split('T')[0]
+      if (!grouped[d]) grouped[d] = []
+      grouped[d].push(meal)
     }
     return grouped
   }
 
-  // ── Derived state — cloud takes priority over local ───────────────────────
+  // ── Derived state ─────────────────────────────────────────────────────────
   const user = useCloud ? (cloudUser || DEFAULT_USER) : localUser
   const history = useCloud ? cloudHistory : localHistory
   const water = useCloud ? cloudWater : localWater
@@ -185,8 +189,10 @@ export default function App() {
   const addMeal = async (meal) => {
     const newMeal = { ...meal, id: Date.now() }
     if (useCloud) {
-      const saved = await db.insertMeal(authUser.id, TODAY, meal)
-      setCloudHistory(prev => ({ ...prev, [TODAY]: [...(prev[TODAY] || []), saved] }))
+      const token = await getToken()
+      const saved = await db.insertMeal(token, TODAY, meal)
+      const d = String(saved.date).split('T')[0]
+      setCloudHistory(prev => ({ ...prev, [d]: [...(prev[d] || []), saved] }))
     } else {
       setLocalHistory(prev => ({ ...prev, [TODAY]: [...(prev[TODAY] || []), newMeal] }))
     }
@@ -195,7 +201,8 @@ export default function App() {
 
   const deleteMeal = async (id) => {
     if (useCloud) {
-      await db.deleteMeal(id)
+      const token = await getToken()
+      await db.deleteMeal(token, id)
       setCloudHistory(prev => ({ ...prev, [viewDate]: (prev[viewDate] || []).filter(m => m.id !== id) }))
     } else {
       setLocalHistory(prev => ({ ...prev, [viewDate]: (prev[viewDate] || []).filter(m => m.id !== id) }))
@@ -204,25 +211,35 @@ export default function App() {
 
   const addWater = async () => {
     const next = Math.min(todayWater + 1, goals.water)
-    if (useCloud) { await db.setWater(authUser.id, TODAY, next); setCloudWater(prev => ({ ...prev, [TODAY]: next })) }
-    else setLocalWater(prev => ({ ...prev, [TODAY]: next }))
+    if (useCloud) {
+      const token = await getToken()
+      await db.setWater(token, TODAY, next)
+      setCloudWater(prev => ({ ...prev, [TODAY]: next }))
+    } else setLocalWater(prev => ({ ...prev, [TODAY]: next }))
   }
 
   const removeWater = async () => {
     const next = Math.max(todayWater - 1, 0)
-    if (useCloud) { await db.setWater(authUser.id, TODAY, next); setCloudWater(prev => ({ ...prev, [TODAY]: next })) }
-    else setLocalWater(prev => ({ ...prev, [TODAY]: next }))
+    if (useCloud) {
+      const token = await getToken()
+      await db.setWater(token, TODAY, next)
+      setCloudWater(prev => ({ ...prev, [TODAY]: next }))
+    } else setLocalWater(prev => ({ ...prev, [TODAY]: next }))
   }
 
   const handleLogWeight = async (w) => {
-    if (useCloud) { await db.logWeight(authUser.id, TODAY, w); setCloudWeights(prev => ({ ...prev, [TODAY]: w })) }
-    else setLocalWeights(prev => ({ ...prev, [TODAY]: w }))
+    if (useCloud) {
+      const token = await getToken()
+      await db.logWeight(token, TODAY, w)
+      setCloudWeights(prev => ({ ...prev, [TODAY]: w }))
+    } else setLocalWeights(prev => ({ ...prev, [TODAY]: w }))
   }
 
   const setUser = async (updater) => {
     const updated = typeof updater === 'function' ? updater(user) : updater
     if (useCloud) {
-      await db.upsertProfile(authUser.id, updated)
+      const token = await getToken()
+      await db.upsertProfile(token, updated)
       setCloudUser(updated)
     } else {
       setLocalUser(updated)
@@ -233,7 +250,8 @@ export default function App() {
     const full = { ...DEFAULT_USER, ...userData }
     setHasAgreedTerms(true)
     if (useCloud) {
-      await db.upsertProfile(authUser.id, full)
+      const token = await getToken()
+      await db.upsertProfile(token, full)
       setCloudUser(full)
       setCloudOnboarded(true)
     } else {
@@ -242,9 +260,7 @@ export default function App() {
     }
   }
 
-  const handleSignOut = async () => {
-    await signOut()
-  }
+  const handleSignOut = () => signOut()
 
   // ── Loading state ─────────────────────────────────────────────────────────
   if (authLoading) {
@@ -260,22 +276,19 @@ export default function App() {
     )
   }
 
-  // ── Auth gate (only when Supabase is configured) ───────────────────────────
-  if (isConfigured && !authUser) {
+  // ── Auth gate ─────────────────────────────────────────────────────────────
+  if (!authUser) {
     return <Auth onAuth={() => {}} />
   }
 
-  // ── Onboarding (includes terms agreement as first step) ───────────────────
+  // ── Onboarding ────────────────────────────────────────────────────────────
   if (!onboarded && !(syncing && useCloud)) {
     return <Onboarding onFinish={finishOnboarding} />
   }
 
-  // ── Terms gate for existing users ─────────────────────────────────────────
-  if (!hasAgreedTerms) {
-    return <TermsGate onAgree={() => setHasAgreedTerms(true)} />
-  }
-
   // ── Sync spinner ──────────────────────────────────────────────────────────
+  // Must come BEFORE the terms gate — cloudOnboarded is false until sync completes,
+  // which would incorrectly trigger the gate on every sign-in.
   if (syncing) {
     return (
       <div className="min-h-screen bg-[#0a0f0a] flex items-center justify-center">
@@ -287,6 +300,13 @@ export default function App() {
         </div>
       </div>
     )
+  }
+
+  // ── Terms gate for existing users ─────────────────────────────────────────
+  // Cloud users who completed onboarding already agreed during onboarding step 0
+  const hasAgreed = hasAgreedTerms || (useCloud && cloudOnboarded)
+  if (!hasAgreed) {
+    return <TermsGate onAgree={() => setHasAgreedTerms(true)} />
   }
 
   const screens = {
@@ -306,6 +326,7 @@ export default function App() {
         logWeight={handleLogWeight} streak={streak} history={history}
         goals={goals} authUser={authUser} onSignOut={handleSignOut}
         isCloud={useCloud} isPro={isPro} activatePro={activatePro}
+        getToken={getToken}
       />
     ),
   }
