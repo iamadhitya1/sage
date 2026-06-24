@@ -205,7 +205,7 @@ The build script copies `dist/`, `api/`, and `vercel.json` into a sibling deploy
 
 ## 🏗 Built by M. Adhitya
 
-Sage is built and maintained by **[M. Adhitya](https://iamadhitya.vercel.app)** — Founder of [Rewrite Labs](https://rewritelabs.vercel.app), final-year B.Tech Computer Engineering student at IITRAM Ahmedabad.
+Sage is built and maintained by **[M. Adhitya](https://iamadhitya.vercel.app)** — builder at [Rewrite Labs](https://rewritelabs.vercel.app) personal studio, final-year B.Tech Computer Engineering student at IITRAM Ahmedabad.
 
 > © 2026 [M. Adhitya](https://iamadhitya.vercel.app) · Rewrite Labs. All rights reserved.  
 > Source code is proprietary and confidential.
