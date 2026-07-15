@@ -3,7 +3,7 @@ import { useToast } from '../components/Toast.jsx'
 import { openRazorpayCheckout, PLANS } from '../lib/razorpay.js'
 import { usePro } from '../hooks/usePro.js'
 import { exportMealsCSV } from '../lib/exportCSV.js'
-import { supabase } from '../lib/supabase.js'
+import { clearUserData } from '../lib/dataService.js'
 import PrivacyPolicy from './PrivacyPolicy.jsx'
 import Terms from './Terms.jsx'
 
@@ -11,7 +11,7 @@ const TODAY = new Date().toISOString().split('T')[0]
 const GOAL_ICONS = { lose: '🔥', maintain: '⚖️', gain: '💪', performance: '⚡' }
 const GOAL_LABELS = { lose: 'Losing weight', maintain: 'Staying healthy', gain: 'Building muscle', performance: 'Performance' }
 
-export default function Profile({ user, setUser, weights, logWeight, streak, history, goals, authUser, onSignOut, isCloud, isPro, activatePro }) {
+export default function Profile({ user, setUser, weights, logWeight, streak, history, goals, authUser, onSignOut, isCloud, isPro, activatePro, getToken }) {
   const toast = useToast()
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -65,9 +65,8 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
     if (!confirm('This will permanently delete all your meal history, water logs and weight entries. Are you sure?')) return
     try {
       if (isCloud && authUser) {
-        await supabase.from('meals').delete().eq('user_id', authUser.id)
-        await supabase.from('water_logs').delete().eq('user_id', authUser.id)
-        await supabase.from('weight_logs').delete().eq('user_id', authUser.id)
+        const token = await getToken()
+        await clearUserData(token)
       }
       window.localStorage.clear()
       toast({ message: 'All data cleared', type: 'info' })
@@ -328,6 +327,11 @@ export default function Profile({ user, setUser, weights, logWeight, streak, his
             className="text-[#2a4a2a] text-[10px] hover:text-[#52B788] transition-colors">
             Privacy Policy
           </button>
+          <span className="text-[#1a2e1a] text-[10px]">·</span>
+          <a href="mailto:rewritelabshq@gmail.com?subject=Sage%20Support"
+            className="text-[#2a4a2a] text-[10px] hover:text-[#52B788] transition-colors">
+            Contact Support
+          </a>
         </div>
       </div>
 

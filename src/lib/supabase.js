@@ -1,12 +1,2 @@
-import { createClient } from '@supabase/supabase-js'
-
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
-
-export const isConfigured = !!(
-  supabaseUrl &&
-  supabaseAnonKey &&
-  supabaseUrl !== 'your_supabase_project_url'
-)
+// Supabase removed — DB is now Neon (via /api/* routes) and auth is Clerk.
+export const isConfigured = true

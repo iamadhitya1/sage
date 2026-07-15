@@ -44,7 +44,7 @@ export default function PrivacyPolicy({ onBack }) {
           },
           {
             title: 'Contact',
-            body: `For any privacy-related questions, reach us at: hello@rewritelabs.in`,
+            body: `For any privacy-related questions, reach us at: rewritelabshq@gmail.com`,
           },
         ].map(section => (
           <div key={section.title}>

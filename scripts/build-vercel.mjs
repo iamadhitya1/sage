@@ -1,4 +1,4 @@
-import { cpSync, rmSync, mkdirSync, existsSync, copyFileSync } from 'fs'
+import { cpSync, rmSync, mkdirSync, existsSync, copyFileSync, writeFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -29,6 +29,19 @@ if (existsSync(join(root, 'api'))) {
 // Copy vercel.json
 copyFileSync(join(root, 'vercel.json'), join(deployDir, 'vercel.json'))
 console.log('✅ Copied vercel.json')
+
+// Generate package.json for API route dependencies
+const serverPkg = {
+  name: 'sage-deploy',
+  version: '1.0.0',
+  private: true,
+  dependencies: {
+    '@clerk/backend': '^3.5.0',
+    '@neondatabase/serverless': '^0.10.4',
+  },
+}
+writeFileSync(join(deployDir, 'package.json'), JSON.stringify(serverPkg, null, 2))
+console.log('✅ Generated package.json')
 
 // Copy .vercel/project.json if it exists (links to the correct Vercel project)
 const vercelProjectJson = join(root, '.vercel', 'project.json')

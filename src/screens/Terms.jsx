@@ -28,7 +28,7 @@ export default function Terms({ onBack }) {
           },
           {
             title: '4. Subscriptions & Payments',
-            body: `Sage Pro is a recurring subscription billed monthly (₹399) or yearly (₹2,999) via Razorpay. Subscriptions renew automatically. You may cancel at any time through the Razorpay customer portal. Refunds are available within 7 days of purchase — contact us at hello@rewritelabs.in.`,
+            body: `Sage Pro is a recurring subscription billed monthly (₹399) or yearly (₹2,999) via Razorpay. Subscriptions renew automatically. You may cancel at any time through the Razorpay customer portal. Refunds are available within 7 days of purchase — contact us at rewritelabshq@gmail.com.`,
           },
           {
             title: '5. Intellectual Property',
@@ -52,7 +52,7 @@ export default function Terms({ onBack }) {
           },
           {
             title: '10. Contact',
-            body: `Questions about these terms? Reach us at: hello@rewritelabs.in`,
+            body: `Questions about these terms? Reach us at: rewritelabshq@gmail.com`,
           },
         ].map(section => (
           <div key={section.title}>

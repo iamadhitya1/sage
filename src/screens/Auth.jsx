@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase.js'
+import { useSignIn, useSignUp } from '@clerk/clerk-react'
 
 export default function Auth({ onAuth }) {
   const [mode, setMode] = useState('login') // 'login' | 'signup' | 'forgot'
@@ -10,32 +10,33 @@ export default function Auth({ onAuth }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  const { signIn, setActive: setSignInActive } = useSignIn()
+  const { signUp, setActive: setSignUpActive } = useSignUp()
+
   const handleSubmit = async () => {
     setError('')
     setSuccess('')
-    if (!email || !password) { setError('Please fill in all fields.'); return }
+    if (!email || (!password && mode !== 'forgot')) { setError('Please fill in all fields.'); return }
     setLoading(true)
 
     try {
       if (mode === 'signup') {
         if (!name.trim()) { setError('Please enter your name.'); setLoading(false); return }
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { full_name: name } }
-        })
-        if (signUpError) throw signUpError
-        if (data.user) {
-          setSuccess('Account created! Check your email to verify, then log in.')
-          setMode('login')
+        const result = await signUp.create({ emailAddress: email, password, firstName: name })
+        await signUp.prepareEmailAddressVerification({ strategy: 'email_code' })
+        setSuccess('Check your email for a verification code, then sign in.')
+        setMode('login')
+      } else if (mode === 'login') {
+        const result = await signIn.create({ identifier: email, password })
+        if (result.status === 'complete') {
+          await setSignInActive({ session: result.createdSessionId })
+          onAuth(result)
+        } else {
+          setError('Sign in incomplete. Please try again.')
         }
-      } else {
-        const { data, error: loginError } = await supabase.auth.signInWithPassword({ email, password })
-        if (loginError) throw loginError
-        if (data.user) onAuth(data.user)
       }
     } catch (err) {
-      setError(err.message || 'Something went wrong.')
+      setError(err.errors?.[0]?.longMessage || err.message || 'Something went wrong.')
     }
     setLoading(false)
   }
@@ -43,9 +44,12 @@ export default function Auth({ onAuth }) {
   const handleForgot = async () => {
     if (!email) { setError('Enter your email first.'); return }
     setLoading(true)
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email)
-    if (resetError) setError(resetError.message)
-    else setSuccess('Password reset email sent!')
+    try {
+      await signIn.create({ strategy: 'reset_password_email_code', identifier: email })
+      setSuccess('Password reset email sent!')
+    } catch (err) {
+      setError(err.errors?.[0]?.longMessage || err.message || 'Could not send reset email.')
+    }
     setLoading(false)
   }
 
@@ -68,7 +72,7 @@ export default function Auth({ onAuth }) {
           <p className="text-[#3a5a3a] text-sm">
             {mode === 'login' ? 'Your data syncs across all your devices.' :
              mode === 'signup' ? 'All your data, everywhere you go.' :
-             'We\'ll send you a reset link.'}
+             "We'll send you a reset link."}
           </p>
         </div>
 
@@ -126,14 +130,12 @@ export default function Auth({ onAuth }) {
           </button>
         )}
 
-        {/* Divider */}
         <div className="flex items-center gap-3 my-5">
           <div className="flex-1 h-px bg-[#1e3a1e]" />
           <span className="text-[#1e3a1e] text-xs">or</span>
           <div className="flex-1 h-px bg-[#1e3a1e]" />
         </div>
 
-        {/* Toggle mode */}
         <button
           onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError(''); setSuccess('') }}
           className="w-full border border-[#1e3a1e] hover:border-[#52B788]/30 text-[#6a9a6a] hover:text-[#52B788] font-medium py-3.5 rounded-2xl transition-all text-sm"
@@ -142,7 +144,6 @@ export default function Auth({ onAuth }) {
         </button>
       </div>
 
-      {/* Trust signals */}
       <div className="flex gap-6">
         {['🔒 Encrypted', '☁️ Cross-device', '🌿 Private'].map(s => (
           <p key={s} className="text-[#2a4a2a] text-[10px]">{s}</p>
