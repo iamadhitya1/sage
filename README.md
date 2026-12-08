@@ -259,7 +259,11 @@ npm test
 
 `npm run dev` serves the frontend only. The functions in `api/` run on Vercel (or with `npx vercel dev`).
 
-Deploy. The build script writes a separate folder beside this one:
+Deploy. Link the project once. The build script then writes a separate deploy folder:
+
+```powershell
+npx vercel link --project sage
+```
 
 ```powershell
 npm run build:vercel
@@ -267,10 +271,6 @@ npm run build:vercel
 
 ```powershell
 cd ../sage-deploy
-```
-
-```powershell
-npx vercel link --project sage
 ```
 
 ```powershell
