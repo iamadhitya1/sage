@@ -205,7 +205,78 @@ The build script copies `dist/`, `api/`, and `vercel.json` into a sibling deploy
 
 ## 🏗 Built by M. Adhitya
 
-Sage is built and maintained by **[M. Adhitya](https://iamadhitya.vercel.app)** — builder at [Rewrite Labs](https://rewritelabs.vercel.app) personal studio, final-year B.Tech Computer Engineering student at IITRAM Ahmedabad.
+Sage is built and maintained by **[M. Adhitya](https://iamadhitya.vercel.app)** — builder at [Rewrite Labs](https://rewritelabs.vercel.app) personal studio, final-year B.Tech Computer Engineering student.
 
 > © 2026 [M. Adhitya](https://iamadhitya.vercel.app) · Rewrite Labs. All rights reserved.  
 > Source code is proprietary and confidential.
+
+---
+
+## Set up on a new laptop
+
+Install [Git](https://git-scm.com) and [Node.js 22](https://nodejs.org). Then:
+
+```powershell
+git clone https://github.com/iamadhitya1/sage.git sage
+```
+
+```powershell
+cd sage
+```
+
+```powershell
+npm ci
+```
+
+### Keys
+
+Create `.env.local` in the project folder. Never commit it. Add the same values in the Vercel
+project under Settings, Environment Variables.
+
+| Name | Where to get it |
+|---|---|
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk dashboard, API keys |
+| `CLERK_SECRET_KEY` | Clerk dashboard, API keys (server only) |
+| `DATABASE_URL` | Neon console, connection string |
+| `VITE_RAZORPAY_KEY_ID` | Razorpay dashboard, API keys (public key id) |
+| `RAZORPAY_KEY_ID` | Razorpay dashboard, API keys |
+| `RAZORPAY_KEY_SECRET` | Razorpay dashboard, API keys (server only) |
+
+### Database
+
+Create a Postgres database at https://neon.tech and run `schema.sql` in its SQL editor. This creates
+empty tables. It does not restore user data.
+
+### Run, test and deploy
+
+```powershell
+npm run dev
+```
+
+```powershell
+npm test
+```
+
+`npm run dev` serves the frontend only. The functions in `api/` run on Vercel (or with `npx vercel dev`).
+
+Deploy. The build script writes a separate folder beside this one:
+
+```powershell
+npm run build:vercel
+```
+
+```powershell
+cd ../sage-deploy
+```
+
+```powershell
+npx vercel link --project sage
+```
+
+```powershell
+npx vercel --prod
+```
+
+## Licence
+
+All rights reserved. See [LICENSE](LICENSE).

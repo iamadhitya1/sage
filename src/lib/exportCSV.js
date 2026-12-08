@@ -1,4 +1,5 @@
-export function exportMealsCSV(history, userName = 'User') {
+// Pure: turns the meal-history map into a CSV string, sorted by date, with proper quote escaping.
+export function buildMealsCSV(history) {
   const rows = [['Date', 'Time', 'Meal', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)']]
 
   const sorted = Object.entries(history).sort(([a], [b]) => a.localeCompare(b))
@@ -8,7 +9,11 @@ export function exportMealsCSV(history, userName = 'User') {
     }
   }
 
-  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+  return rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+}
+
+export function exportMealsCSV(history, userName = 'User') {
+  const csv = buildMealsCSV(history)
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
